@@ -64,8 +64,8 @@ function popup(title,content,action,fn){
  modal.showModal();
 }
 $('#cancel').onclick=$('#close').onclick=()=>modal.close();
-const privacy=node('p',null,'BriefReady processes English text in this tab. It doesn’t send requests to a server or save drafts after a refresh. Remove sensitive details before pasting. Copying the full brief includes the original message.');
-$('#privacy').onclick=()=>popup('Private to this tab',[privacy]);
+const privacy=node('p',null,'BriefReady processes English text in this tab. Only versions you save are kept in this browser’s IndexedDB. Anyone using this browser profile can reopen them. Clearing site data deletes them. Remove sensitive details before pasting. Copying the full brief includes the original message.');
+$('#privacy').onclick=()=>popup('Local privacy',[privacy]);
 const guide=$('#guide'), stages=[...guide.querySelectorAll('.stage')];
 const choices=$('#guideChoices');
 let step=0, sampleIndex=0;
@@ -143,8 +143,8 @@ for(const ex of examples){
  const tile=node('span');tile.append(icon(ex.icon));b.prepend(tile);$('#examples').append(b);
 }
 $('#new').onclick=()=>{
- const reset=()=>{draft=null;dirty=editing=false;tab=0;input.onkeydown=null;$('#sections').replaceChildren();$('#tabs').replaceChildren();fill('');render();window.scrollTo(0,0)};
- if(draft||input.value)popup('Start a new brief?',[node('p',null,'This clears the request and any edits. Copy your brief first if you want to keep it.')],'Start new brief',reset);
+ const reset=()=>{project=null;draft=null;dirty=editing=false;tab=0;input.onkeydown=null;$('#sections').replaceChildren();$('#tabs').replaceChildren();fill('');render();window.scrollTo(0,0)};
+ if(draft||input.value)popup('Start a new brief?',[node('p',null,'This clears the request and any edits. Save a version first if you want to keep it.')],'Start new brief',reset);
  else reset();
 };
 function generate(){
@@ -158,12 +158,13 @@ function generate(){
    if(matchMedia('(max-width:920px)').matches||$('#draft').getBoundingClientRect().top<0)$('#draft').scrollIntoView({block:'start'});
    tell('Draft ready for review');
  };
- if(dirty)popup('Regenerate this brief?',[node('p',null,'This will replace your edits and checklist progress with a fresh draft from the request box.')],'Regenerate',build);
+ if(dirty)popup('Regenerate this brief?',[node('p',null,'This will replace answers, edits and checklist progress with a fresh draft from the request box.')],'Regenerate',build);
  else build();
 }
 $('#generate').onclick=generate;
 input.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();generate()}});
 function trimRows(){
+ draft.links=draft.links.filter((_,i)=>draft.questions[i].trim());
  for(const k of Object.keys(headings))draft[k]=draft[k].filter(v=>(v.text??v).trim());
 }
 async function copy(onlyQuestions){
@@ -236,7 +237,7 @@ function row(key,value,i){
      dirty=true;fit(area);
    };
    const remove=button('','plain icon',()=>{
-     draft[key].splice(i,1);dirty=true;render();
+     if(key==='questions')draft.links.splice(i,1);draft[key].splice(i,1);dirty=true;render();
      const fields=document.querySelectorAll('.'+key+' .editor');
      (fields[i]||fields[i-1]||$('.'+key+' .add')).focus({preventScroll:true});
    },'trash');
@@ -247,7 +248,9 @@ function row(key,value,i){
    if(key==='deliverables')line.htmlFor='check'+i;
    const match=key==='unclear'&&text.match(/^(“[^”]+”)(.*)$/s);
    if(match)line.replaceChildren(node('mark',null,match[1]),match[2]);
+   if(key==='questions')line.append(answerBox(i));
    item.append(line);
+   if(['confirmed','unclear','deliverables'].includes(key))sourceButton(item,text);
  }
  return item;
 }
@@ -259,12 +262,29 @@ function progress(){
  $('.meter span').style.width=(total?100*completed/total:0)+'%';
 }
 function render(){
+ $('#save').disabled=!draft;
+ $('#current').textContent=project?project.name+' · v'+project.version:'Unsaved project';
  $('#draft').classList.toggle('filled',!!draft);$('#tabs').hidden=!draft;$('#empty').hidden=!!draft;$('#result').hidden=!draft;$('#copy').disabled=!draft;$('#edit').hidden=!draft;
  if(!draft)return;
  $('#edit').replaceChildren(icon(editing?'check':'edit'),editing?'Done':'Edit');
  renderTabs();
  const container=$('#sections');container.replaceChildren();container.classList.toggle('editing',editing);
  if(editing)container.append(node('p','hint','Edit any tab. Changes apply immediately. Select Done to finish.'));
+ if(!tab&&draft.conflicts.length){
+   const warning=node('section','warning');
+   warning.append(node('strong',null,'Conflicting instructions'));
+   for(const conflict of draft.conflicts){
+     const line=node('div','item',conflict);sourceButton(line,conflict);warning.append(line);
+   }
+   warning.append(button('Review questions','plain purple',()=>$('#tab2').click()));
+   container.append(warning);
+ }
+ if(tab===2&&draft.answers.length){
+   const log=node('details','log');
+   log.append(node('summary',null,'Resolved questions · '+draft.answers.length));
+   for(const a of draft.answers)log.append(node('strong',null,a.question),node('p',null,a.reply));
+   container.append(log);
+ }
  for(const key of panels[tab]){
    const group=node('section','group '+key),top=node('div','sectionTop'),heading=node('h3','',headings[key]);
    heading.prepend(icon(key==='questions'?'message':key));top.append(heading);group.append(top);
@@ -286,7 +306,7 @@ function render(){
    draft[key].forEach((v,i)=>group.append(row(key,v,i)));
    if(editing){
      const add=button('Add '+itemNames[key],'plain purple add',()=>{
-       draft[key].push(key==='deliverables'?{text:'',done:false}:'');dirty=true;render();
+       if(key==='questions')draft.links.push({decision:'',reply:''});draft[key].push(key==='deliverables'?{text:'',done:false}:'');dirty=true;render();
        const fields=document.querySelectorAll('.'+key+' .editor');fields[fields.length-1].focus();
      },'plus');
      group.append(add);
@@ -312,3 +332,161 @@ if (finch && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   if (finch.complete && finch.naturalWidth) fly();
   else finch.addEventListener('load', fly, {once:true});
 }
+
+function sourceButton(parent,text){
+ const lines=draft.sources[text.toLowerCase().trim().replace(/[;.,!?\s]+$/g,'')];
+ if(Array.isArray(lines)&&lines.length){
+   parent.append(button('Source','trace',()=>popup('Source',lines.map(t=>node('p','evidence',t)))));
+ }
+}
+
+function selectField(label,options,value){
+ const field=node('select','field');
+ field.setAttribute('aria-label',label);
+ for(const [key,title] of options)field.add(new Option(title,key));
+ field.value=value;
+ return field;
+}
+
+function answerBox(i){
+ const link=draft.links[i], box=node('details','reply');
+ const summary=node('summary',null,link.reply?'Continue answer':'Answer');
+ box.open=!!link.reply;
+ const answer=node('textarea','field');
+ answer.rows=2;answer.placeholder='Client’s answer';answer.setAttribute('aria-label','Client answer');
+ answer.value=link.reply;
+ const actions=[['record','Record requirement'],['include','Add to checklist'],['defer','Defer'],['exclude','Exclude']];
+ const action=selectField('Effect on scope',actions,link.action||'record');
+ const items=node('input','field');
+ items.placeholder='Deliverables, separated by commas';items.setAttribute('aria-label','Deliverables to add');
+ items.value=link.items??link.feature??'';
+ function update(){
+   dirty=true;
+   link.reply=answer.value;link.action=action.value;link.items=items.value;
+   items.hidden=action.value!=='include';
+ }
+ items.hidden=action.value!=='include';
+ answer.oninput=()=>{
+   if(!link.manual){
+     if(link.feature&&/^(?:no\b|exclude|skip|do not|don['’]t)/i.test(answer.value))action.value='exclude';
+     else if(link.feature&&/^(?:later|defer|next phase)/i.test(answer.value))action.value='defer';
+     else if(link.feature&&/^(?:yes|include|add|confirm|go ahead)/i.test(answer.value))action.value='include';
+     else if(/^(?:Choice of deliverable|Primary deliverable|Core features)$/.test(link.decision)){
+       action.value='include';items.value=answer.value;
+     }else action.value='record';
+   }
+   update();
+ };
+ items.oninput=action.onchange=()=>{link.manual=true;update()};
+ const error=node('span','small');error.setAttribute('role','alert');
+ const apply=button('Apply answer','outline',()=>{
+   try{BriefReady.resolve(draft,i,answer.value,action.value,items.value)}
+   catch(e){error.textContent=e.message;return}
+   dirty=true;render();tell('Answer applied to the brief');
+ });
+ box.append(summary,answer,action,items,apply,error);
+ return box;
+}
+
+// Each save appends an immutable snapshot. The store key orders concurrent saves.
+let project=null;
+function storage(mode,operation){
+ return new Promise((resolve,reject)=>{
+   const open=indexedDB.open('BriefReady',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('versions',{keyPath:'id',autoIncrement:true});
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+     const db=open.result,tx=db.transaction('versions',mode);
+     const request=operation(tx.objectStore('versions'));
+     tx.oncomplete=()=>{db.close();resolve(request?.result)};
+     tx.onabort=()=>{db.close();reject(tx.error)};
+   };
+ });
+}
+const versions=()=>storage('readonly',s=>s.getAll());
+function storageError(){tell('Local storage unavailable. Copy your brief to keep it.')}
+$('#save').onclick=()=>{
+ if(editing){trimRows();editing=false;render()}
+ const name=node('input','field');name.placeholder='Project name';name.maxLength=80;
+ name.setAttribute('aria-label','Project name');name.value=project?.name||draft.original.trim().slice(0,42);
+ const note=node('input','field');note.placeholder='Version note (optional)';note.maxLength=120;
+ note.setAttribute('aria-label','Version note');
+ const hint=node('p','small','Saves the generated request, answers and edits on this browser only. A different name starts a separate project.');
+ popup('Save version',[name,note,hint],'Save',async()=>{
+   const title=name.value.trim();
+   if(!title)return tell('Enter a project name.');
+   const key=project?.name===title?project.key:crypto.randomUUID();
+   const snapshot={key,name:title,note:note.value.trim(),time:Date.now(),draft:structuredClone(draft)};
+   const currentDraft=draft;
+   try{
+     const id=await storage('readwrite',s=>s.add(snapshot));
+     const version=(await versions()).filter(v=>v.key===key&&v.id<=id).length;
+     if(currentDraft===draft){
+       project={name:title,key,version};
+       $('#current').textContent=title+' · v'+version;
+     }
+     tell('Saved version '+version);
+   }catch{storageError()}
+ });
+ name.select();
+};
+
+$('#history').onclick=async()=>{
+ try{
+   const all=await versions(),groups=new Map();
+   for(const v of all){
+     if(!groups.has(v.key))groups.set(v.key,[]);
+     groups.get(v.key).push(v);
+   }
+   const list=node('div','projects');
+   if(!all.length)list.append(node('p',null,'Generate a brief and choose Save version to start a project on this device.'));
+   for(const [key,rows] of [...groups].sort((a,b)=>b[1].at(-1).id-a[1].at(-1).id)){
+     const group=node('details','log'), name=rows[0].name;
+     group.open=project?.key===key||groups.size===1;
+     group.append(node('summary',null,name+' · '+rows.length+(rows.length===1?' version':' versions')));
+     const options=rows.map((v,i)=>[String(i),'v'+(i+1)+' · '+new Date(v.time).toLocaleString()+(v.note?' · '+v.note:'')]);
+     const last=rows.length-1;
+     const chosen=selectField('Version to open',options,String(last));
+     const from=selectField('Compare from',options,String(last-1));
+     const diff=node('div','changes');
+     const open=button('Open version','outline',()=>{
+       const i=Number(chosen.value),v=rows[i];
+       const restore=()=>{
+         project={key,name,version:i+1};draft=structuredClone(v.draft);
+         tab=0;editing=false;dirty=true;input.onkeydown=null;
+         fill(draft.original);render();modal.close();tell('Opened version '+(i+1));
+       };
+       if(draft||input.value)popup('Open version '+(i+1)+'?',[node('p',null,'Unsaved work will be replaced. Saved versions stay in history.')],'Open',restore);
+       else restore();
+     });
+     group.append(node('p','small','Open or compare to'),chosen,open);
+     if(last){
+       function show(){
+         diff.replaceChildren();
+         const changes=BriefReady.compare(rows[from.value].draft,rows[chosen.value].draft);
+         const count=changes.filter(c=>c.kind==='Deliverable'&&c.status==='Added').length;
+         if(count)diff.append(node('p','warning','Scope increase · '+count+' new checklist item'+(count===1?'':'s')));
+         if(!changes.length)diff.append(node('p','small','No scope changes.'));
+         for(const c of changes){
+           const item=node('div','change');
+           item.append(node('strong',null,c.status+' · '+c.kind));
+           if(c.from)item.append(node('del',null,c.from));
+           if(c.to)item.append(node('ins',null,c.to));
+           diff.append(item);
+         }
+       }
+       chosen.onchange=from.onchange=show;
+       group.append(node('p','small','Compare from'),from,diff);show();
+     }
+     group.append(button('Delete project','plain',()=>popup('Delete project?',[node('p',null,'Permanently delete the '+rows.length+' saved version(s) of '+name+' from this browser?')],'Delete',async()=>{
+       try{
+         await storage('readwrite',s=>{for(const row of rows)s.delete(row.id)});
+         if(project?.key===key){project=null;render()}
+         tell('Deleted saved versions');
+       }catch{storageError()}
+     })));
+     list.append(group);
+   }
+   popup('Projects & history',[list],'Close');
+ }catch{storageError()}
+};

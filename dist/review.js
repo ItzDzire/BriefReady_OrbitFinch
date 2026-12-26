@@ -64,18 +64,26 @@ function analyse(original){
  if(!original.trim()||original.length>limit)throw RangeError('Use between 1 and 10,000 characters.');
  const confirmed=[], unclear=[], decisions=[], questions=[], work=[], types=[], features=[];
  const uncertain={}, dates=[], budgets=[], pending=[], constraints=[], flags={}, excluded=[];
- const add=(arr,value)=>{const v=clean(value);if(v&&!arr.some(a=>low(a)===low(v)))arr.push(v)};
- const ask=(decision,q)=>{if(decision)add(decisions,decision);if(!questions.includes(q))questions.push(q)};
+ const links=[], sources={}, answers=[], conflicts=[];
+ let source='';
+ function trace(label,lines){
+   const key=low(clean(label));
+   if(!Object.hasOwn(sources,key))Object.defineProperty(sources,key,{value:[],enumerable:true,writable:true});
+   sources[key]=unique([...sources[key],...lines.filter(Boolean)]);
+ }
+ const add=(arr,value)=>{const v=clean(value);if(source)trace(v,[source]);if(v&&!arr.some(a=>low(a)===low(v)))arr.push(v)};
+ const ask=(decision,q)=>{if(decision)add(decisions,decision);if(!questions.includes(q)){questions.push(q);links.push({decision,reply:''})}};
  const sentences=original.replace(/\r/g,'').split(/\n+|[;]+|(?<=[.!?])\s+(?=\S)/).map(s=>s.trim()).filter(Boolean);
  let listMode='';
- for(const raw of sentences){
+ for(const sentence of sentences)for(const raw of sentence.split(/(?:,\s*|\s+(?:but|and)\s+)(?=(?:(?:we|i)\s+)?(?:already have|need|want|build|create|include|design|add|please|provide|will supply|launch|go live|preview|final delivery|release|draft|budget)\b)/i)){
+   source=sentence;
    if(/^(?:optional(?: items| extras| features)?|nice[- ]to[- ]haves?|maybe|later|future scope)\s*:?$/i.test(raw)){listMode='maybe';continue}
    if(/^(?:exclusions?|out of scope|excluded(?: items| features)?|not included|do not include)\s*:?$/i.test(raw)){listMode='out';continue}
    if(!/^(?:[-*•]|\d+[.)])\s*/.test(raw))listMode='';
    const s=clean(raw.replace(/^\s*(?:\d+[.)]|[-*•])\s*/,'')).replace(/\s+/g,' ');
    if(!s)continue;
    const nonGoal=/\b(?:for example|e\.g\.|inspiration only|just a reference|as a reference)\b/i.test(s);
-   const supply=supplyRx.test(s);
+   const supply=supplyRx.test(s)||/^(?:already have |(?:we|i|the client) (?:already )?(?:have|own) (?!to |a budget|a deadline)|existing (?:assets?|materials?)\b|(?:our )?(?:logo|website|app|images|photos|copy|designs?) (?:already exists?|is ready|are ready))/i.test(s);
    const inquiry=raw.endsWith('?')&&!/^(?:please )?(?:can|could|would|will) you (?:please )?(?:build|make|create|develop|design|redesign|write|put together|produce|prepare|deliver|help)/i.test(s);
    const words=phrases(s);
    const like=s.match(/\b(?:similar to|like|inspired by) ([A-Z][\w.-]*(?: [A-Z]\w*)?)/);
@@ -97,14 +105,16 @@ function analyse(original){
    const times=(s.match(dateRx)||[]).filter(d=>!/^may$/i.test(d)||d==='May'&&/\b(?:in|by|before|during) May/.test(s));
    const amounts=s.match(moneyRx)||[];
    const tentative=inquiry||/\b(?:maybe|perhaps|ideally|preferably|around|roughly|hopefully|possibly|aiming|if possible|tentative)\b/i.test(s);
+   for(const a of amounts)trace('budget',[source]);
    for(const d of times){
-     const stage=s.match(/\b(?:prototype|mockup|preview|draft|first version|demo|launch|go live|live|final delivery|release|delivery|sign[- ]off|first cut)\b/i)?.[0]||'';
-     if(!dates.some(v=>low(v.d)===low(d)))dates.push({d,stage,tentative});
+     trace('timing',[source]);
+     const stage=s.match(/\b(?:first draft|review|handoff|final handover|prototype|mockup|preview|draft|first version|demo|launch|go live|live|final delivery|release|delivery|sign[- ]off|first cut)\b/i)?.[0]||'';
+     if(!dates.some(v=>low(v.d)===low(d)&&low(v.stage)===low(stage)))dates.push({d,stage,tentative,source});
    }
    for(const a of amounts){add(budgets,a);if(tentative)flags.budgetTentative=true}
    if(supply&&!inquiry&&!maybe.test(s)&&!exclude.test(s)){
      const supplied=s.split(/\s+but\s+|\s+and (?:we |I )?need /i)[0];
-     add(constraints,supplied);flags.supplied=(flags.supplied||'')+' '+supplied;
+     add(constraints,'Existing / client assets — '+supplied);flags.supplied=(flags.supplied||'')+' '+supplied;
    }
    if(/\b(?:approve[sd]?|signs? off|final approval|accepted (?:by|if|when)|acceptance criteria)\b/i.test(s)&&!inquiry&&!maybe.test(s)){flags.sign=true;add(constraints,s)}
    const frequency=s.match(/\b(?:per (?:week|month|year|day)|every (?:day|week|month|year)|daily|weekly|monthly|yearly)\b/i);
@@ -148,6 +158,7 @@ function analyse(original){
      if(exclude.test(before)&&!/\bnot sure\b/i.test(before)||/^\s*(?:(?:is|are|will be|should be|must be)\s+)?(?:out of scope|not needed|not required|not included|excluded|isn['’]t|aren['’]t)/i.test(right))mode='out';
      else if(conditional)mode='maybe';
      if(namedPages&&/^(?:menu|gallery|contact pages?|about pages?|home pages?)$/i.test(w.name)&&words.length>0)continue;
+     if(supply&&!/\b(?:redesign|revamp|update|refresh|fix|improve|rebuild|change|build|create|add|need|want)\b/i.test(s.slice(0,w.index))&&/^(?:already have |existing|we |i |the client |our )/i.test(s))continue;
      if(supply&&(/\b(?:provide|supply|send|share|have|write|own|prepare|give|handle|provides|supplies)\b/i.test(s.slice(0,w.index))||/\b(?:provided|supplied|ready|available|from us|by us)\b/i.test(right))&&!/^(?:web|app|event)$/.test(w.type))continue;
      if(topics[w.type]&&!types.includes(w.type)&&mode!=='out'&&(!types.length||mode!=='maybe'&&!inquiry))types.push(w.type);
      if(listSuffix&&(!prev||!/\b(?:with|but|including)\b/i.test(s.slice(0,w.index))))mode=listSuffix;
@@ -171,9 +182,10 @@ function analyse(original){
    }
  }
 
+ source='';
  // Conflicting mentions stay off the checklist until the client confirms them.
  const approved=work.filter(w=>{
-   if([...excluded,...pending].some(v=>low(v)===low(w))){add(pending,w);return false}
+   if([...excluded,...pending].some(v=>low(v)===low(w))){conflicts.push('Scope conflict — '+w);add(pending,w);return false}
    return true;
  });
  const type=types[0]||'general';
@@ -185,8 +197,11 @@ function analyse(original){
  const milestone=type==='web'?'a preview or the live site':type==='app'?'a prototype or the released app':'a first draft or final delivery';
  if(dates.length>1){
    const named=dates.every(t=>t.stage&&!t.tentative)&&unique(dates.map(t=>low(t.stage))).length===dates.length;
-   if(named)dates.forEach(t=>add(confirmed,upper(t.stage)+' — '+t.d));
-   else {const names=dates.map(t=>t.d).join(' / ');add(unclear,'“'+names+'” — Multiple dates need to be reconciled.');ask('Milestones and deadlines','Which dates apply to the preview and final delivery ('+names+')?')}
+   if(named)dates.forEach(t=>{
+     const label=upper(t.stage)+' — '+t.d;
+     add(confirmed,label);trace(label,[t.source]);
+   });
+   else {const names=dates.map(t=>t.d).join(' / ');conflicts.push('Deadline conflict — '+names);add(unclear,'“'+names+'” — Multiple dates need to be reconciled.');ask('Milestones and deadlines','Which dates apply to the preview and final delivery ('+names+')?')}
  }else if(dates.length&&!dates[0].tentative){
    const {d,stage}=dates[0];
    add(confirmed,(stage?upper(stage):'Requested timing')+' — '+d);
@@ -194,6 +209,7 @@ function analyse(original){
    else if(!stage)ask('Delivery milestone','What should be ready by '+d+', '+milestone+'?');
  }else if(dates.length)ask('Deadline and milestone','Is “'+dates[0].d+'” a firm deadline, and is it for '+milestone+'?');
  else ask('Deadline and milestone','What date do you need, and is it for '+milestone+'?');
+ if(budgets.length>1)conflicts.push('Budget conflict — '+budgets.join(' / '));
  if(budgets.length===1&&!uncertain.budget&&!flags.budgetTentative)add(confirmed,'Budget mentioned — '+budgets[0]);
  if(budgets.length>1||uncertain.budget||flags.budgetTentative)ask('Budget limit',budgets.length?'What spending limit should we use given the estimate of '+budgets.join(' and ')+'?':'What budget range should we work within, and what must it cover?');
  excluded.forEach(w=>{if(!pending.some(p=>low(w)===low(p)))add(confirmed,'Out of scope — '+w)});
@@ -216,15 +232,103 @@ function analyse(original){
  else if(type==='web'&&!/\b(?:images?|photos?|pictures?|graphics?|visuals?)\b/i.test(flags.supplied))ask('Website images','Who will provide the images, and when will they be ready?');
  if(flags.sign&&!/\b(?:criteria|accepted if|accepted when|passes|checked against|sign off when)\b/i.test(original))ask('Acceptance criteria','What will the approver check before signing off?');
  if(!flags.sign)ask('Approval and acceptance criteria','Who approves the '+(type==='web'?'site':type==='app'?'app':'work')+', and what will they check before sign-off?');
- return {original,confirmed,unclear,decisions,deliverables:approved.map(text=>({text,done:false})),questions};
+ for(const label of [...confirmed,...unclear,...conflicts]){
+   const target=label.split(' — ').at(-1);
+   if(sources[low(label)]?.length)continue;
+   if(label.startsWith('Budget '))trace(label,sources.budget||[]);
+   else if(label.startsWith('Deadline ')||dates.some(t=>t.d===target)||label.includes('Multiple dates'))trace(label,sources.timing||[]);
+   else if(label.startsWith('Out of scope')||label.startsWith('Scope conflict'))trace(label,sources[low(target)]||[]);
+   else if(label.includes('Inclusion is unconfirmed'))trace(label,sources[low(label.split('”')[0].slice(1))]||[]);
+ }
+ links.forEach(l=>{
+   const scope=l.decision.match(/^Scope of “(.+)”$/);
+   if(scope)l.feature=scope[1];
+   l.issues=unclear.filter(u=>l.feature?u.startsWith('“'+l.feature+'”'):(
+     l.decision==='Budget limit'?u.includes('spending limit'):
+     /date|milestone/i.test(l.decision)?/Multiple dates|calendar date|timing|deadline/i.test(u):
+     !l.decision?uncertain.style?.some(t=>u.startsWith('“'+t+'”')):
+     /Choice of deliverable/.test(l.decision)?u.includes('alternatives'):
+     /Meaning of|quality|Usability/.test(l.decision)&&[...(uncertain[l.decision.startsWith('Meaning')?'scope':l.decision.startsWith('Usability')?'ux':'quality']||[])].some(t=>u.startsWith('“'+t+'”'))
+   ));
+ });
+ return {links,answers,sources,conflicts,original,confirmed,unclear,decisions,deliverables:approved.map(text=>({text,done:false})),questions};
 }
 const headings={confirmed:'Confirmed requirements',unclear:'Unclear wording',decisions:'Missing decisions',deliverables:'Deliverables checklist',questions:'Client questions'};
 function format(model,questionsOnly=false){
  const block=key=>model[key].map((item,i)=>key==='questions'?(i+1)+'. '+item:key==='deliverables'?'- ['+(item.done?'x':' ')+'] '+item.text:'- '+item).join('\n');
  if(questionsOnly)return block('questions');
- return ['PROJECT BRIEF','Original request\n“'+model.original+'”',...Object.keys(headings).map(k=>headings[k]+'\n'+(block(k)||'—'))].join('\n\n');
+ return ['PROJECT BRIEF','Original request\n“'+model.original+'”',...(model.conflicts?.length?['Open conflicts\n'+model.conflicts.join('\n')]:[]),...(model.answers?.length?['Client answers\n'+model.answers.map(a=>a.question+'\n'+a.reply).join('\n\n')]:[]),...Object.keys(headings).map(k=>headings[k]+'\n'+(block(k)||'—'))].join('\n\n');
 }
-const api={analyse,format,headings,limit,examples};
+// Apply a single decision without replacing user-edited rows or completed tasks.
+function resolve(model,index,reply,action='record',items=''){
+ const link=model.links[index], question=model.questions[index];
+ reply=reply.trim();
+ if(!question||!reply)throw Error('Enter a client answer first.');
+ const {decision,feature,issues=[]}=link;
+ const names=items.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
+ if(action==='include'&&!names.length)throw Error('Enter at least one deliverable.');
+ if((action==='defer'||action==='exclude')&&feature){
+   model.deliverables=model.deliverables.filter(d=>low(d.text)!==low(feature)||d.done);
+ }
+ const label=feature||decision||question;
+ const result=action==='exclude'?'Out of scope':action==='defer'?'Deferred':action==='include'?'Included':'';
+ const entry=(result?result+' · ':'')+label+' — '+reply;
+ model.confirmed.push(entry);
+ model.answers.push({question,reply,action,items:names});
+ model.sources[low(clean(entry))]=['Client answer — '+reply];
+ if(action==='include')for(const text of names){
+   if(!model.deliverables.some(d=>low(d.text)===low(text))){
+     model.deliverables.push({text,done:false});
+     model.sources[low(text)]=unique([...(Object.hasOwn(model.sources,low(text))?model.sources[low(text)]:[]),'Client answer — '+reply]);
+   }
+ }
+ model.questions.splice(index,1); model.links.splice(index,1);
+ if(!model.links.some(l=>l.decision===decision))model.decisions=model.decisions.filter(d=>d!==decision);
+ model.unclear=model.unclear.filter(u=>!issues.includes(u));
+ model.conflicts=model.conflicts.filter(c=>!(c==='Scope conflict — '+feature||
+   (c.startsWith('Budget ')&&decision==='Budget limit')||
+   (c.startsWith('Deadline ')&&decision==='Milestones and deadlines')));
+}
+
+function compare(before,after){
+ const changes=[];
+ function fields(m){
+   const rows={Requirement:[],Deliverable:m.deliverables.map(d=>d.text),Budget:[],Deadline:[]};
+   for(const text of [...m.confirmed,...m.unclear,...m.decisions,...(m.conflicts||[])]){
+     const kind=/budget|spending|[₹£€$]/i.test(text)?'Budget':
+       /deadline|milestone|timing|exact date/i.test(text)||new RegExp(dateRx.source,'i').test(text)?'Deadline':'Requirement';
+     rows[kind].push(text);
+   }
+   return rows;
+ }
+ const old=fields(before), next=fields(after);
+ const tokens=t=>new Set(low(t).match(/\p{L}+/gu)||[]);
+ for(const kind of Object.keys(old)){
+   const added=next[kind].slice();
+   const removed=old[kind].filter(t=>{
+     const i=added.indexOf(t);
+     if(i<0)return true;
+     added.splice(i,1);return false;
+   });
+   for(const from of removed){
+     let best=-1,score=.39;
+     const a=tokens(from);
+     added.forEach((to,i)=>{
+       const b=tokens(to);
+       const overlap=[...a].filter(t=>b.has(t)).length;
+       const similarity=kind==='Budget'||(kind==='Deadline'&&removed.length===1&&added.length===1)?1:
+         2*overlap/(a.size+b.size||1);
+       if(similarity>score){score=similarity;best=i}
+     });
+     if(best<0)changes.push({kind,status:'Removed',from});
+     else changes.push({kind,status:'Modified',from,to:added.splice(best,1)[0]});
+   }
+   for(const to of added)changes.push({kind,status:'Added',to});
+ }
+ return changes;
+}
+
+const api={resolve,compare,analyse,format,headings,limit,examples};
 if(typeof module!=='undefined')module.exports=api;
 else root.BriefReady=api;
 })(globalThis);

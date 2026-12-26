@@ -17,7 +17,7 @@ def inline(path):
 html = (dist / "index.html").read_text(encoding="utf-8")
 css = (dist / "style.css").read_text(encoding="utf-8")
 html = html.replace('<link rel="icon" href="finch.png">','<meta name="theme-color" content="#6747e6">')
-html = html.replace('href="source/"','href="https://briefready-orbitfinch.aptcashew16.chatgpt.site/source/"')
+html = html.replace('href="source/"','href="https://briefready-orbitfinch.onrender.com/source/"')
 for name in ("finch.png","origami.webp"):
     html = html.replace('src="'+name+'"','src="'+inline(dist/name)+'"')
 css = re.sub(r"url\(([^)]+)\)", lambda m:"url("+inline(dist / m.group(1))+")",css)

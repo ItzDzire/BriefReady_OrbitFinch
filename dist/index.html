@@ -26,6 +26,11 @@
     <h1>From request to <em>brief.</em></h1>
     <p>Turn a client message into a clear, editable project brief.</p>
   </div>
+  <div class="projectBar">
+    <button class="outline" id="history"><i data-i="book"></i>Projects &amp; history</button>
+    <span id="current">Unsaved project</span>
+    <button class="outline" id="save" disabled>Save version</button>
+  </div>
   <div class="panes">
     <div class="left">
       <section class="request">
@@ -80,7 +85,7 @@
     </section>
   </div>
   <footer>
-    <button class="privacy plain" id="privacy"><i data-i="lock"></i>Private to this tab</button>
+    <button class="privacy plain" id="privacy"><i data-i="lock"></i>Stored locally</button>
     <div class="byline"><span>By Orbit Finch</span><span class="split"></span><a href="source/" target="_blank" rel="noopener"><i data-i="code"></i>Source code</a></div>
   </footer>
 </main>
@@ -118,7 +123,7 @@
         <div><i data-i="deliverables"></i><div><b id="demoName"></b><label><input type="checkbox" id="demoCheck"><span id="demoTask"></span></label></div></div>
         <div><i data-i="message"></i><div><b>Question for the client</b><p id="demoQuestion"></p></div></div>
       </div>
-      <p class="guideNote"><i data-i="lock"></i>Drafts stay in this tab. Use Copy brief before refreshing to keep the full draft, including the original quote.</p>
+      <p class="guideNote"><i data-i="lock"></i>Answer questions to refine the checklist. Save versions in this browser, then compare them under Projects &amp; history.</p>
     </section>
   </div>
   <div class="guideFoot"><button class="plain" id="guideBack"></button><button class="primary" id="guideNext"></button></div>

@@ -4,7 +4,18 @@ Orbit Finch · Dhir Bhandari
 
 BriefReady turns a client message into an editable project brief. It separates confirmed requirements from vague wording and missing decisions, then builds a deliverables checklist and questions you can send to the client.
 
-[Open BriefReady](https://briefready-orbitfinch.aptcashew16.chatgpt.site/) · [Browse source code](https://briefready-orbitfinch.aptcashew16.chatgpt.site/source/) · [Download ZIP](https://briefready-orbitfinch.aptcashew16.chatgpt.site/source/BriefReady-source.zip)
+[Open BriefReady](https://briefready-orbitfinch.onrender.com/) · [Browse source code](https://briefready-orbitfinch.onrender.com/source/) · [Download ZIP](https://briefready-orbitfinch.onrender.com/source/BriefReady-source.zip)
+
+## Round 3 walkthrough
+
+Paste “We already have a logo but need a website. Include login. No login. Maybe a blog. Preview by 4 May 2027 and launch by 8 May 2027. Budget ₹5000.”
+
+1. Select **Source** next to the login conflict to see both client sentences. The logo is a supplied asset. Preview and launch are separate milestones.
+2. Check a task, edit a requirement and **Save version** with a project name.
+3. Under **Questions**, open **Answer** for the blog and type “Yes”. Check the proposed action and deliverable before applying. You can also defer, exclude or record a requirement. Review resolved answers above the remaining questions.
+4. Save again with the same name. **Projects & history** compares the last two saves by default. Choose any pair or open an earlier version. Saving after restoring appends a new version. A different name creates a new project.
+
+Version comparisons use word overlap to pair changes. Large rewrites can appear as a removal and addition. Checkboxes alone do not count as scope changes. Always verify suggestions before sharing.
 
 ## Try the bakery example
 
@@ -32,9 +43,7 @@ Changing the request leaves the existing draft in place. **Regenerate brief** ru
 
 The editor and draft sit side by side on wide screens and stack on phones. The sun and moon controls switch themes. The finch flies into the header on page load unless your device requests reduced motion.
 
-BriefReady processes requests in the current browser tab using English phrase rules. No API key, account or database is required for local use. Only the theme preference is saved when browser storage is available.
-
-**Copy your work before refreshing or closing the tab.** BriefReady does not save drafts or send messages. Remove sensitive details before pasting, especially if you plan to share the full brief.
+BriefReady processes requests in the current browser tab using English phrase rules. No API key, account or database is required for local use. The theme preference and explicitly saved snapshots stay in the browser. IndexedDB is local to this site and browser profile. Anyone sharing that profile can open saved projects. Delete projects from history when finished. Clearing site data removes history. Unsaved changes and ungenerated request changes are lost on refresh.
 
 The rules can misread unusual phrasing, exclusions or conflicting dates. A flagged phrase is a prompt to ask the client. Review the draft before treating it as agreed scope.
 
@@ -72,7 +81,7 @@ With Node.js 20 or later, run the following command from the project root.
 
     node --test tests/review.test.js
 
-The suite covers 32 example requests and four additional checks for draft structure, edited exports, original text and input limits.
+The suite checks extraction, source links, conflicts, refinement, scope comparisons, edited exports and input limits.
 
 For a manual check, generate a brief from **Build a modern website quickly.** Expect one deliverable, two vague phrases, five missing decisions and six questions. Edit a question and check the website item. Verify that **Copy brief** includes the edit, checked item and original quote, while **Copy questions** includes only the questions.
 

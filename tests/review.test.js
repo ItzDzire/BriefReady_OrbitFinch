@@ -71,3 +71,45 @@ test('empty and length limits',()=>{
  assert.equal(analyse('A'.repeat(limit)).original.length,limit);
  assert.throws(()=>analyse('A'.repeat(limit+1)),RangeError);
 });
+
+const {resolve,compare}=require('../dist/review');
+test('mixed ownership and milestone clauses preserve evidence',()=>{
+ const d=analyse('We already have a logo but need a website. Preview by 2 May 2027 and launch by 6 May 2027.');
+ assert.deepEqual(d.deliverables.map(x=>x.text),['Website']);
+ assert.deepEqual(d.sources.website,['We already have a logo but need a website.']);
+ assert.match(d.confirmed.join(' '),/assets.*Preview.*Launch/);
+ assert.deepEqual(d.conflicts,[]);
+});
+test('separate milestones link to separate sentences',()=>{
+ const d=analyse('Preview by 2 May 2027. Launch by 6 May 2027.');
+ assert.deepEqual(d.sources['launch — 6 may 2027'],['Launch by 6 May 2027.']);
+});
+test('answer one conflict without erasing unrelated work',()=>{
+ const d=analyse('Build a website. Include login. No login. Budget ₹2000. Budget ₹3000.');
+ assert.equal(d.conflicts.length,2);
+ assert.deepEqual(d.sources['scope conflict — login'],['Include login.','No login.']);
+ d.confirmed[0]='Edited website';d.deliverables[0].done=true;
+ resolve(d,d.links.findIndex(l=>l.feature==='Login'),'Yes','include','Login');
+ assert.equal(d.confirmed[0],'Edited website');
+ assert.equal(d.deliverables[0].done,true);
+ assert.equal(d.deliverables[1].text,'Login');
+ assert.equal(d.conflicts.length,1);
+ assert.doesNotMatch(format(d,true),/Login/);
+ assert.match(format(d),/Client answers/);
+ assert.ok(!d.decisions.some(t=>t.includes('Login')));
+});
+test('defer an optional item and retain the quote',()=>{
+ const d=analyse('Build a website. Maybe a blog.');
+ resolve(d,d.links.findIndex(l=>l.feature),'Later','defer');
+ assert.equal(d.deliverables.length,1);
+ assert.deepEqual(d.unclear,[]);
+ assert.match(format(d),/Deferred · Blog/);
+ assert.equal(d.original,'Build a website. Maybe a blog.');
+});
+test('compare budget, deadline, scope and checklist changes',()=>{
+ const a=analyse('Build a 3-page website with login. Launch by 4 May 2027. Budget ₹5000.');
+ const b=analyse('Build a 5-page website with payments. Launch by 6 May 2027. Budget ₹7000.');
+ const changes=compare(a,b).map(c=>c.status+' '+c.kind);
+ for(const label of ['Modified Requirement','Modified Deadline','Modified Budget','Modified Deliverable','Added Deliverable','Removed Deliverable'])assert.ok(changes.includes(label),label);
+ assert.deepEqual(compare(a,structuredClone(a)),[]);
+});
