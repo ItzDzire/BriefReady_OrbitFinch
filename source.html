@@ -60,7 +60,7 @@ details[open]>.summary svg:first-child{transform:rotate(90deg)}
 .doc h2+p{margin:7px 0 18px;font-size:.88rem;color:var(--accent)}
 .doc h3{font-size:1.19rem;letter-spacing:-.035em;color:var(--ink);margin:23px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
 .doc p,.doc li{margin-bottom:12px;overflow-wrap:anywhere}
-.doc a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.intro a,.doc a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .doc ul{padding-left:20px}
 code,pre,.lines{font: .85rem/1.7 Consolas,monospace}
 code{border-radius:5px;background:var(--soft);color:var(--accent);padding:2px 5px;overflow-wrap:anywhere}
@@ -129,7 +129,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;padding:13px 
 <nav aria-label="Workspace"><button id="theme" class="icon" aria-label="Switch theme"></button>
 <a href="../" class="outline" id="new"><i data-i="back"></i>Brief builder</a></nav></div></header>
 <main class="wrap">
-<div class="intro"><h1>Source <em>code</em></h1><p>Explore the files behind BriefReady or run your own copy.</p></div>
+<div class="intro"><h1>Source <em>code</em></h1><p><a href="https://github.com/ItzDzire/BriefReady_OrbitFinch">GitHub repository</a> · <a href="../BriefReady-Round-3.pdf">Round 3 product PDF</a></p></div>
 <div class="panel repo">
 <div class="repoHead">
 <div class="switches" role="group" aria-label="Repository views">
@@ -156,8 +156,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;padding:13px 
 <h2>Run BriefReady locally</h2>
 <p>Download the ZIP above and extract it. Open <code>dist/index.html</code> inside the BriefReady folder. You can generate and edit briefs right away.</p>
 <h3><i data-i="globe"></i>Use a local server</h3>
-<p>For clipboard support, open a terminal in the extracted BriefReady folder and run this command with Python 3.</p>
-<pre>python -m http.server 8000 --bind 127.0.0.1 --directory dist</pre>
+<p>In the extracted folder, use Git 2.28+, Node.js 20+ and Python 3.9+ to run the tests, build this source page and start the app.</p>
+<pre>node --test tests/review.test.js
+python export_source.py
+python -m http.server 8000 --bind 127.0.0.1 --directory dist</pre>
 <p>Visit <a href="http://127.0.0.1:8000/" target="_blank" rel="noopener">http://127.0.0.1:8000/</a>. If your system uses <code>python3</code>, substitute it for <code>python</code>. Press Ctrl+C to stop the server.</p>
 <h3><i data-i="branch"></i>Start from a Git bundle</h3>
 <p>To get a local Git repository instead, download the bundle above. Run these commands in the folder where you saved it. The bundle contains one snapshot of this release.</p>
@@ -321,11 +323,11 @@ $('#wrapLines').onclick=()=>{
  $('#wrapLines').setAttribute('aria-pressed',String(wrap));
 };
 function render(){
- const {text,size}=files[current],isDoc=current==='README.md';
+ const {text,size}=files[current],isDoc=current.endsWith('.md');
  $('#filename').textContent=current;$('#bytes').textContent=(size/1024).toFixed(1)+' KB';
  $('#wrapLines').hidden=text===null||(isDoc&&!raw);
  $('#raw').hidden=!isDoc;$('#raw').textContent=raw?'Preview':'Raw';
- $('#raw').setAttribute('aria-label',raw?'Show formatted README':'Show raw text');
+ $('#raw').setAttribute('aria-label',raw?'Show formatted document':'Show raw text');
  $('#copyFile').hidden=text===null;
  $('#copyFile').onclick=()=>copy(text,'Copied '+current);
  viewer.replaceChildren();viewer.scrollTop=viewer.scrollLeft=0;
@@ -335,7 +337,10 @@ function render(){
   viewer.append(isDoc&&!raw?readme(text):lines(text));
  }else{
   url='../'+current.slice(5);
-  if(current.endsWith('.ttf')){
+  if(current.endsWith('.pdf')){
+   const link=el('a','outline','Open product PDF');
+   link.href=url;link.target='_blank';link.rel='noopener';viewer.append(link);
+  }else if(current.endsWith('.ttf')){
    const sample=el('p','typeSample','BriefReady · Aa Bb Cc\nThe quick brown fox jumps over the lazy dog. 0123456789');
    sample.style.fontFamily=current.includes('Lora')?'Lora':'DM';
    if(current.includes('Italic'))sample.style.fontStyle='italic';

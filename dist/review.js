@@ -60,6 +60,23 @@ function phrases(s){
  });
 }
 
+// Validate explicit day/month combinations without guessing a locale for 04/05.
+function impossibleDate(text){
+ const normalized=text.toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g,'$1').replace(/,| of /g,' ');
+ const iso=normalized.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+ let day,monthIndex,year;
+ if(iso){
+   year=Number(iso[1]);monthIndex=Number(iso[2])-1;day=Number(iso[3]);
+ }else{
+   const name=normalized.match(/[a-z]+/)?.[0].slice(0,3);
+   monthIndex='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(name);
+   if(monthIndex<0)return false;
+   day=Number(normalized.match(/\b\d{1,2}\b/)?.[0]);
+   if(Number.isNaN(day))return false;
+   year=Number(normalized.match(/\b\d{4}\b/)?.[0]||2000);
+ }
+ return monthIndex<0||monthIndex>11||day<1||day>new Date(Date.UTC(year,monthIndex+1,0)).getUTCDate();
+}
 function limitMessage(length){
  const extra=length-limit;
  if(extra<=0)return '';
@@ -113,7 +130,15 @@ function analyse(original){
    for(const a of amounts)trace('budget',[source]);
    for(const d of times){
      trace('timing',[source]);
-     const stage=s.match(/\b(?:first draft|review|handoff|final handover|prototype|mockup|preview|draft|first version|demo|launch|go live|live|final delivery|release|delivery|sign[- ]off|first cut)\b/i)?.[0]||'';
+     if(impossibleDate(d)){
+       const issue='“'+d+'” — Invalid calendar date';
+       add(unclear,issue);
+       ask('Correct date for '+d,'What valid calendar date should replace '+d+'?');
+       links.find(l=>l.decision==='Correct date for '+d).invalidDate=issue;
+       flags.invalidDate=true;
+       continue;
+     }
+     const stage=s.match(/\b(?:first draft|review|handoff|final handover|prototype|mockup|preview|draft|first version|demo|launch|go live|live|final delivery|release|delivery|sign[- ]off|first cut|event(?= (?:date|on|is|starts|takes place|will be|by|scheduled)))\b/i)?.[0]||'';
      if(!dates.some(v=>low(v.d)===low(d)&&low(v.stage)===low(stage)))dates.push({d,stage,tentative,source});
    }
    for(const a of amounts){add(budgets,a);if(tentative)flags.budgetTentative=true}
@@ -169,6 +194,7 @@ function analyse(original){
      if(listSuffix&&(!prev||!/\b(?:with|but|including)\b/i.test(s.slice(0,w.index))))mode=listSuffix;
      if(w.type==='feature'&&/^delivery$/i.test(w.name)&&/\b(?:local |final |for |by |the |on |need |estimate |when |before |date of )$/i.test(before))continue;
      if(w.type==='feature'&&/^delivery$/i.test(w.name)&&times.length)continue;
+     if(/^event$/i.test(w.name)&&times.length&&/^(?:the |our )?event\b/i.test(s))continue;
      if(/\b(?:not (?:be )?(?:included|needed|required)|isn't required|isn’t needed|is not in scope)\b/i.test(right))mode='out';
      if(mode==='out'){add(excluded,w.name);continue}
      if(mode==='maybe'||inquiry){add(pending,w.name);continue}
@@ -217,7 +243,7 @@ function analyse(original){
    if(!/\d/.test(d)||/^(?:in|under|about|within)\b/i.test(d)||/^\d\d?\/\d\d?/.test(d)){add(unclear,'“'+d+'” — Confirm the exact calendar date.');ask('Exact date and milestone','What exact date does “'+d+'” mean, and what needs to be ready then?')}
    else if(!stage)ask('Delivery milestone','What should be ready by '+d+', '+milestone+'?');
  }else if(dates.length)ask('Deadline and milestone','Is “'+dates[0].d+'” a firm deadline, and is it for '+milestone+'?');
- else ask('Deadline and milestone','What date do you need, and is it for '+milestone+'?');
+ else if(!flags.invalidDate)ask('Deadline and milestone','What date do you need, and is it for '+milestone+'?');
  if(budgets.length>1)conflicts.push('Budget conflict — '+budgets.join(' / '));
  if(budgets.length===1&&!uncertain.budget&&!flags.budgetTentative)add(confirmed,'Budget mentioned — '+budgets[0]);
  if(budgets.length>1||uncertain.budget||flags.budgetTentative)ask('Budget limit',budgets.length?'What spending limit should we use given the estimate of '+budgets.join(' and ')+'?':'What budget range should we work within, and what must it cover?');
@@ -255,9 +281,9 @@ function analyse(original){
  links.forEach(l=>{
    const scope=l.decision.match(/^Scope of “(.+)”$/);
    if(scope)l.feature=scope[1];
-   l.issues=unclear.filter(u=>l.feature?u.startsWith('“'+l.feature+'”'):(
+   l.issues=unclear.filter(u=>l.invalidDate?u===l.invalidDate:l.feature?u.startsWith('“'+l.feature+'”'):(
      l.decision==='Budget limit'?u.includes('spending limit'):
-     /date|milestone/i.test(l.decision)?/Multiple dates|calendar date|timing|deadline/i.test(u):
+     /date|milestone/i.test(l.decision)?!u.includes('Invalid calendar date')&&/Multiple dates|calendar date|timing|deadline/i.test(u):
      !l.decision?uncertain.style?.some(t=>u.startsWith('“'+t+'”')):
      /Choice of deliverable/.test(l.decision)?u.includes('alternatives'):
      /Meaning of|quality|Usability/.test(l.decision)&&[...(uncertain[l.decision.startsWith('Meaning')?'scope':l.decision.startsWith('Usability')?'ux':'quality']||[])].some(t=>u.startsWith('“'+t+'”'))
@@ -280,6 +306,8 @@ function resolve(model,index,reply,action='record',items=''){
  if(!/[\p{L}\p{N}]/u.test(reply)||reply.length>2000)throw Error('Enter a meaningful answer of up to 2,000 characters.');
  const {decision,feature,issues=[]}=link;
  if(feature&&action==='record')throw Error('Choose whether to include, defer or exclude this feature.');
+ const replacements=link.invalidDate?reply.match(dateRx):null;
+ if(link.invalidDate&&(!replacements||replacements.some(impossibleDate)))throw Error('Enter a valid replacement date, such as 28 February 2027.');
  const names=items.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
  if(action==='include'&&(names.length>50||names.some(t=>t.length>250||!/[\p{L}\p{N}]/u.test(t))))throw Error('Use up to 50 deliverables with 1–250 characters each.');
  if(action==='include'&&!names.length)throw Error('Enter at least one deliverable.');

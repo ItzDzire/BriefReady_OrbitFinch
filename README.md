@@ -6,6 +6,8 @@ Turn an English client message into a brief, a deliverables checklist and questi
 
 [Open the app](https://briefready-orbitfinch.onrender.com/) · [Browse the source](https://briefready-orbitfinch.onrender.com/source/) · [Download the ZIP](https://briefready-orbitfinch.onrender.com/source/BriefReady-source.zip)
 
+[Round 3 features, architecture, tests and roadmap](https://github.com/ItzDzire/BriefReady_OrbitFinch/blob/main/ROUND3.md) · [Product PDF](https://briefready-orbitfinch.onrender.com/BriefReady-Round-3.pdf)
+
 ## Clone and run
 
 Use Git 2.28 or newer, Python 3.9 or newer and a recent Chrome, Edge, Firefox or Safari. The browser app uses plain HTML, CSS and JavaScript. There are no packages to install, environment variables, API keys or database services to configure.
@@ -49,7 +51,7 @@ Install Node.js 20 or newer. From the repository root run the following commands
     node --check dist/app.js
     node --test tests/review.test.js
 
-The suite covers extraction, input boundaries, conflicts, evidence, answer validation, checklist preservation, version comparisons and plain-text exports. Use the project example above for the main browser test. Also check these cases in a fresh browser profile.
+The 53 tests cover event versus delivery dates, invalid dates, extraction, input boundaries, conflicts, evidence, answer validation, checklist preservation, version comparisons and plain-text exports. Use the project example above for the main browser test. Also check these cases in a fresh browser profile.
 
 - **Open history before saving.** Instructions for saving the first project.
 - **Submit spaces, punctuation or more than 10,000 characters.** An inline message and no replacement of the existing brief.

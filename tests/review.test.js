@@ -169,3 +169,29 @@ test('request length feedback at the exact boundary',()=>{
  assert.equal(limitMessage(limit+1),'Remove 1 character to generate a brief.');
  assert.equal(limitMessage(limit+1000),'Remove 1,000 characters to generate a brief.');
 });
+test('poster delivery and event dates stay distinct',()=>{
+ const d=analyse('Design a poster. Delivery on 10 April 2027. Event on 14 April 2027.');
+ assert.deepEqual(d.deliverables.map(t=>t.text),['Poster']);
+ assert.deepEqual(d.conflicts,[]);
+ assert.ok(d.confirmed.includes('Delivery — 10 April 2027'));
+ assert.ok(d.confirmed.includes('Event — 14 April 2027'));
+});
+test('an existing site does not create website follow-ups for a brochure',()=>{
+ const d=analyse('We already have a website. Design a brochure.');
+ assert.deepEqual(d.deliverables.map(t=>t.text),['Brochure']);
+ assert.doesNotMatch(format(d,true),/website text|visitors|live site/i);
+});
+test('an impossible launch date can be corrected without regenerating',()=>{
+ const d=analyse('Build a website. Launch on 30 February 2027.');
+ assert.doesNotMatch(d.confirmed.join(' '),/February/);
+ assert.equal(d.questions.filter(t=>t.includes('date')).length,1);
+ const index=d.links.findIndex(l=>l.invalidDate);
+ for(const answer of ['Yes','29 February 2027','2027-13-01'])assert.throws(()=>resolve(d,index,answer));
+ resolve(d,index,'28 February 2027');
+ assert.deepEqual(d.unclear,[]);
+ assert.match(d.confirmed.at(-1),/28 February 2027/);
+});
+test('leap year dates remain valid',()=>{
+ const d=analyse('Build a website. Launch on 29 February 2028.');
+ assert.ok(d.confirmed.includes('Launch — 29 February 2028'));
+});
