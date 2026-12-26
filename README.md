@@ -1,104 +1,80 @@
 # BriefReady
 
-Orbit Finch · Dhir Bhandari
+**Orbit Finch · Dhir Bhandari**
 
-BriefReady turns a client message into an editable project brief. It separates confirmed requirements from vague wording and missing decisions, then builds a deliverables checklist and questions you can send to the client.
+Turn an English client message into a brief, a deliverables checklist and questions for the client. Review source sentences, resolve conflicting instructions and compare saved versions as scope changes.
 
-[Open BriefReady](https://briefready-orbitfinch.onrender.com/) · [Browse source code](https://briefready-orbitfinch.onrender.com/source/) · [Download ZIP](https://briefready-orbitfinch.onrender.com/source/BriefReady-source.zip)
+[Open the app](https://briefready-orbitfinch.onrender.com/) · [Browse the source](https://briefready-orbitfinch.onrender.com/source/) · [Download the ZIP](https://briefready-orbitfinch.onrender.com/source/BriefReady-source.zip)
 
-## Round 3 walkthrough
+## Clone and run
 
-Paste “We already have a logo but need a website. Include login. No login. Maybe a blog. Preview by 4 May 2027 and launch by 8 May 2027. Budget ₹5000.”
+Use Git 2.28 or newer, Python 3.9 or newer and a recent Chrome, Edge, Firefox or Safari. The browser app uses plain HTML, CSS and JavaScript. There are no packages to install, environment variables, API keys or database services to configure.
 
-1. Select **Source** next to the login conflict to see both client sentences. The logo is a supplied asset. Preview and launch are separate milestones.
-2. Check a task, edit a requirement and **Save version** with a project name.
-3. Under **Questions**, open **Answer** for the blog and type “Yes”. Check the proposed action and deliverable before applying. You can also defer, exclude or record a requirement. Review resolved answers above the remaining questions.
-4. Save again with the same name. **Projects & history** compares the last two saves by default. Choose any pair or open an earlier version. Saving after restoring appends a new version. A different name creates a new project.
+Run these commands in a terminal. On Windows, replace `python3` with `py -3` if needed.
 
-Version comparisons use word overlap to pair changes. Large rewrites can appear as a removal and addition. Checkboxes alone do not count as scope changes. Always verify suggestions before sharing.
+    git clone https://github.com/ItzDzire/BriefReady_OrbitFinch.git
+    cd BriefReady_OrbitFinch
+    python3 export_source.py
+    python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
-## Try the bakery example
+Open `http://127.0.0.1:8000/`. You should see a client request box, three examples and an empty draft. Stop the server with Ctrl+C.
 
-Open **How it works** and select **Website redesign**. The client asks for a “modern” five-page bakery website with a menu and contact form. They want to go live “soon” and might add online ordering later.
+The export command builds the **Source code** page, ZIP and Git bundle. Run it again after editing the project. You can skip it if you only need the brief builder. For a ZIP download, extract it, enter the BriefReady folder and run the two Python commands above.
 
-- **Request** shows the original message and highlights a vague phrase. You can switch to **Mobile app** or **Brand identity** to try a different request.
-- **Review** shows what the client confirmed, which words need clarification and which decisions are still open. Online ordering stays outside the checklist until the client confirms it.
-- **Share** lets you try a sample checkbox and preview a client question, such as “What date do you need, and is it for a preview or the live site?”
+## Try a complete project
 
-Choose **Try this example** to generate the full draft in an empty workspace. If you already have a request or draft, **Back to workspace** returns you to it without replacing your work.
+Paste this request and select **Generate brief** or press Ctrl+Enter (Command+Enter on macOS).
 
-## Review your own request
+We already have a logo but need a website. Include login. No login. Maybe a blog. Preview by 4 May 2027 and launch by 8 May 2027. Budget ₹5000.
 
-Paste an English message of up to 10,000 characters. Select **Generate brief** or press **Ctrl+Enter** on Windows and Linux or **Command+Enter** on Mac.
+1. Check **Overview**. Select **Source** beside the login conflict. Both contradictory sentences should appear. The supplied logo stays off the checklist. Preview and launch have separate dates.
+2. Open **Deliverables**, tick Website and select **Save version**. Give the project a name.
+3. In **Questions**, open **Answer** below the blog question and type “Yes”. Confirm that the action is **Add to checklist** and the task is Blog. Select **Apply answer**. Answer the login question with “No” and choose **Exclude**. Website should remain checked, Blog should be unchecked and the login warning should clear.
+4. Use **Edit** to correct individual rows, then **Done**. Use **Copy questions** to share only open questions. **Copy brief** includes the full request, applied answers and checklist. Check for sensitive information before sharing.
+5. Save again with the same name. Open **Projects & history** to compare v1 with v2. Look for Blog as an added task. Select v1 under **Version to open** and choose **Open version** to restore it. Earlier versions remain intact.
 
-- **Overview** groups confirmed requirements, unclear wording and missing decisions alongside the original quote. Compare the draft with the quote before sharing.
-- **Deliverables** tracks checklist progress. Tick an item when you finish it.
-- **Questions** lists follow-ups. Choose **Copy questions** to copy only the numbered list for your email.
-- **Edit** lets you change, add or remove items across all three tabs. Select **Done** when finished. The original quote stays intact.
-- **Copy brief** copies the full draft, including edits, checklist status and the original request. If clipboard access is blocked, copy the selected text from the dialog.
+Changing the request leaves the previous draft visible. **Regenerate brief** replaces it and asks before discarding edits. Save a version first. Generating the same request again jumps to the existing draft. A new name starts a separate history. Saving an identical draft and note twice in succession keeps one version.
 
-Changing the request leaves the existing draft in place. **Regenerate brief** runs the review again and warns before replacing edits or checklist progress.
+## Storage and recovery
 
-## Workspace and privacy
+- A temporary session copy restores the current request, draft, edits and unfinished answers on refresh. **New brief** clears it. Use **Save version** before closing the tab.
+- Explicit versions use IndexedDB in the current browser profile and site. Other browsers, devices, ports and hostnames have separate histories. Anyone using the same profile may see saved projects.
+- **Delete project** removes the selected saved history after confirmation. The open working copy stays available until you start a new brief. Clearing site data removes saved versions.
+- Requests are analysed in the browser. The app does not send messages, upload briefs or sync to a server.
 
-The editor and draft sit side by side on wide screens and stack on phones. The sun and moon controls switch themes. The finch flies into the header on page load unless your device requests reduced motion.
+## Tests
 
-BriefReady processes requests in the current browser tab using English phrase rules. No API key, account or database is required for local use. The theme preference and explicitly saved snapshots stay in the browser. IndexedDB is local to this site and browser profile. Anyone sharing that profile can open saved projects. Delete projects from history when finished. Clearing site data removes history. Unsaved changes and ungenerated request changes are lost on refresh.
+Install Node.js 20 or newer. From the repository root run the following commands.
 
-The rules can misread unusual phrasing, exclusions or conflicting dates. A flagged phrase is a prompt to ask the client. Review the draft before treating it as agreed scope.
-
-## Run locally
-
-Extract the ZIP and open `dist/index.html` in a modern browser. No build or package installation is required.
-
-For clipboard support, start a local server from the folder containing this README. Use Python 3 and substitute `python3` for `python` if needed.
-
-    python -m http.server 8000 --bind 127.0.0.1 --directory dist
-
-Open http://127.0.0.1:8000/ in your browser. Press **Ctrl+C** in the terminal to stop the server.
-
-## Explore the source
-
-Open **Source code** in the builder footer. On a phone, tap **Browse files**. Search by filename or path, expand folders and preview code, fonts or artwork. Switch between the formatted and raw README, toggle line wrapping, copy text or download an individual file. **Run locally** provides commands you can copy.
-
-The ZIP contains the project files. The Git bundle contains a single snapshot. To use the bundle, download it from the source page and run these commands in the download folder.
-
-    git clone BriefReady.bundle BriefReady
-    cd BriefReady
-
-## Project files
-
-- `dist/index.html` and `dist/style.css` define the responsive workspace, guided tour, themes and animation.
-- `dist/app.js` handles the walkthrough, validation, editable rows, checklist and clipboard actions.
-- `dist/review.js` contains the sample requests, English matching rules, question templates and plain-text formatting.
-- `dist/fonts/` includes DM Sans, Lora and their SIL Open Font Licenses. The logo and illustrations are bundled in `dist/`.
-- `tests/review.test.js` checks the same review and export functions that run in the browser.
-- `source.html` is the template for the generated file browser. The two Python scripts produce the source downloads and offline app.
-
-## Test the review rules
-
-With Node.js 20 or later, run the following command from the project root.
-
+    node --check dist/app.js
     node --test tests/review.test.js
 
-The suite checks extraction, source links, conflicts, refinement, scope comparisons, edited exports and input limits.
+The suite covers extraction, input boundaries, conflicts, evidence, answer validation, checklist preservation, version comparisons and plain-text exports. Use the project example above for the main browser test. Also check these cases in a fresh browser profile.
 
-For a manual check, generate a brief from **Build a modern website quickly.** Expect one deliverable, two vague phrases, five missing decisions and six questions. Edit a question and check the website item. Verify that **Copy brief** includes the edit, checked item and original quote, while **Copy questions** includes only the questions.
+- **Open history before saving.** Instructions for saving the first project.
+- **Submit spaces, punctuation or more than 10,000 characters.** An inline message and no replacement of the existing brief.
+- **Apply a blank answer or empty checklist item.** The question stays open with a correction prompt.
+- **Refresh while typing an answer or editing a task.** The in-progress text returns.
+- **Save twice without changing the draft or note.** The version number stays the same.
+- **Choose the same version on both sides.** No scope changes.
+- **Cancel opening a version or starting over.** The working draft stays intact.
+- **Use a narrow screen or switch themes.** The panels stack on phones and the controls stay usable.
 
-## Rebuild the exports
+## Troubleshooting
 
-The ZIP and Git bundle omit the generated source browser and its archives to avoid nesting copies of the project. To make the local **Source code** link work, install Python 3 and Git, then run this command from the project root.
+- If port 8000 is in use, replace it in both the command and URL. Return to the original address to see that address’s history.
+- If the clipboard is blocked, use the selected text in the copy dialog. To paste, focus the request box and press Ctrl+V or Command+V.
+- If storage is unavailable or full, copy the brief before refreshing or leaving. Private browsing may discard storage when closed.
+- If the source page is missing, run `python3 export_source.py` from the project root. If Git reports an unknown option, check `git --version`.
+- For a portable copy, run `python3 export_offline.py`. Open the resulting BriefReady-Offline.html. Browser storage and clipboard permissions for local files vary. The source link opens the hosted site.
 
-    python export_source.py
+## Code and deployment
 
-This creates `dist/source/index.html` and the downloadable files. Run it again after changing the project or README.
+- `dist/review.js` contains the rule engine, answer handling, comparison and export functions shared with the Node tests.
+- `dist/app.js` manages the editor, session recovery, IndexedDB and walkthrough. `dist/index.html` and `dist/style.css` provide the layout and themes.
+- `source.html` is the source browser template. Fonts, artwork and font licences live under `dist/`.
+- Render publishes `dist` from `main` after running `node --test tests/review.test.js && python3 export_source.py`. The generated downloads exclude themselves to avoid nested archives.
 
-To create `BriefReady-Offline.html` with the scripts, fonts and artwork embedded, run the following command with Python 3.
+## Limits
 
-    python export_offline.py
-
-The offline file can generate and edit briefs without a connection. Its source link opens the hosted browser.
-
-## Changes since Round 1
-
-The original plan used English rules and a side-by-side review. The current implementation handles optional requests, exclusions and alternative dates. It adds a guided example, separate checklist and question tabs, editing safeguards, an offline export and a searchable source browser. The planned 20 test cases grew to 32 examples plus four checks. The proposed five-person timing study is still pending.
+The English rules can miss unusual phrasing and cannot verify what the client intended. Check suggested scope actions before applying them. Comparisons use word overlap, so a large rewrite can appear as a removal and an addition. Completion ticks alone do not count as scope changes. The planned five-person usability study has not been conducted.

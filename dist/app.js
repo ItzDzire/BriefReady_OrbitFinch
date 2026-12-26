@@ -149,7 +149,7 @@ function sync(){
  $('#count').textContent=n.toLocaleString('en-US')+' / 10,000';
  $('#count').classList.toggle('over',n>limit);
  $('#error').hidden=n<=limit;
- $('#error').textContent=n>limit?'Remove '+(n-limit).toLocaleString('en-US')+' characters to generate a brief.':'';
+ $('#error').textContent=BriefReady.limitMessage(n);
  $('#clear').hidden=!n;$('#paste').hidden=!!n;
  const words=value.trim()?value.trim().split(/\s+/).length:0;
  $('#wordCount').hidden=!n;

@@ -60,6 +60,11 @@ function phrases(s){
  });
 }
 
+function limitMessage(length){
+ const extra=length-limit;
+ if(extra<=0)return '';
+ return 'Remove '+extra.toLocaleString('en-US')+' character'+(extra===1?'':'s')+' to generate a brief.';
+}
 function analyse(original){
  if(typeof original!=='string'||original.length>limit||!/[\p{L}\p{N}]/u.test(original))throw RangeError('Use between 1 and 10,000 characters.');
  const confirmed=[], unclear=[], decisions=[], questions=[], work=[], types=[], features=[];
@@ -348,7 +353,7 @@ function compare(before,after){
  return changes;
 }
 
-const api={resolve,compare,analyse,format,headings,limit,examples};
+const api={limitMessage,resolve,compare,analyse,format,headings,limit,examples};
 if(typeof module!=='undefined')module.exports=api;
 else root.BriefReady=api;
 })(globalThis);

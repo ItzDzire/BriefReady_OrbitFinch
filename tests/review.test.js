@@ -163,3 +163,9 @@ test('long repetitive input stays bounded and preserves the quote', {timeout:400
  assert.equal(d.deliverables.length,1);
  assert.deepEqual(d.sources.login,['Login.']);
 });
+test('request length feedback at the exact boundary',()=>{
+ const {limitMessage}=require('../dist/review');
+ assert.equal(limitMessage(limit),'');
+ assert.equal(limitMessage(limit+1),'Remove 1 character to generate a brief.');
+ assert.equal(limitMessage(limit+1000),'Remove 1,000 characters to generate a brief.');
+});
