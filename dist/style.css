@@ -437,3 +437,26 @@ p.guideNote{align-items:flex-start;margin-top:14px;font-size:.84rem}
  .reply[open]{padding:9px}
  .field{font-size:16px}
 }
+
+.nextStep{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:16px 0;padding:12px 14px;background:var(--soft);border-radius:12px;color:var(--text);font-size:.9rem}
+.nextStep span{flex:1 1 190px}
+.nextStep .outline{font-size:.84rem;color:var(--accent)}
+.reply summary{padding:6px 0;min-height:34px}
+.reply .small[role=alert]:not(:empty){color:var(--amber);background:var(--warm);padding:8px;border-radius:8px}
+.item .reply button{color:var(--accent)}
+.item .trace{flex:none;min-height:30px}
+.item button:disabled{opacity:.4}
+#accept:disabled{opacity:.5}
+.log .field{max-width:100%;text-overflow:ellipsis}
+[aria-invalid=true]{border-color:var(--amber)}
+@media(max-width:420px){
+ .projectBar{padding:7px}
+ .projectBar button{min-height:40px;padding-inline:6px}
+ .projectBar svg{display:none}
+ .nextStep .outline{width:100%}
+ .nextStep{padding:11px}
+ .reply .outline{width:100%}
+ .item .trace{min-height:34px}
+ .item{gap:7px}
+ .modalFoot{flex-wrap:wrap}
+}

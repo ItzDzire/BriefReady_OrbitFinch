@@ -113,3 +113,53 @@ test('compare budget, deadline, scope and checklist changes',()=>{
  for(const label of ['Modified Requirement','Modified Deadline','Modified Budget','Modified Deliverable','Added Deliverable','Removed Deliverable'])assert.ok(changes.includes(label),label);
  assert.deepEqual(compare(a,structuredClone(a)),[]);
 });
+
+test('invalid input is rejected at the engine boundary',()=>{
+ for(const input of [null,undefined,{},42,'  ','...!!!','🔥','a'.repeat(limit+1)]){
+   assert.throws(()=>analyse(input),RangeError);
+ }
+});
+test('bad answers leave every row in place',()=>{
+ const d=analyse('Build a website. Maybe a blog.');
+ const i=d.links.findIndex(l=>l.feature);
+ const original=structuredClone(d);
+ for(const args of [['','include','Blog'],['?','exclude'],['Yes','include',' , '],['Yes','include','...'],['Yes','record'],['Yes','invalid'],['a'.repeat(2001),'include','Blog']]){
+   assert.throws(()=>resolve(d,i,...args));
+   assert.deepEqual(d,original);
+ }
+});
+test('an optional and excluded feature is flagged and explicitly resolved',()=>{
+ const d=analyse('Build a website. No login. Maybe login.');
+ assert.deepEqual(d.conflicts,['Scope conflict — Login']);
+ resolve(d,d.links.findIndex(l=>l.feature),'No','exclude');
+ assert.deepEqual(d.conflicts,[]);
+ assert.equal(d.deliverables.length,1);
+});
+test('case-insensitive duplicates do not add tasks or clear completion',()=>{
+ const d=analyse('Build a website. Maybe login.');
+ d.deliverables[0].done=true;
+ resolve(d,d.links.findIndex(l=>l.feature),'Yes','include','Login,login,website');
+ assert.deepEqual(d.deliverables,[{text:'Website',done:true},{text:'Login',done:false}]);
+});
+test('relative milestones stay separate and require a calendar check',()=>{
+ const d=analyse('Build an app. Preview on Friday. Launch on Monday.');
+ assert.deepEqual(d.conflicts,[]);
+ assert.ok(d.decisions.includes('Exact milestone dates'));
+});
+test('an edited decision retains the original conflict mapping',()=>{
+ const d=analyse('Build an app. Budget ₹4000. Budget ₹8000.');
+ const i=d.links.findIndex(l=>l.decision==='Budget limit');
+ d.links[i].editedDecision='Final price';
+ d.decisions[d.decisions.indexOf('Budget limit')]='Final price';
+ resolve(d,i,'₹6000');
+ assert.deepEqual(d.conflicts,[]);
+ assert.ok(!d.decisions.includes('Final price'));
+ assert.ok(d.confirmed.includes('Final price — ₹6000'));
+});
+test('long repetitive input stays bounded and preserves the quote', {timeout:4000},()=>{
+ const message='Login. '.repeat(1400);
+ const d=analyse(message);
+ assert.equal(d.original,message);
+ assert.equal(d.deliverables.length,1);
+ assert.deepEqual(d.sources.login,['Login.']);
+});

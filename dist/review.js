@@ -61,14 +61,14 @@ function phrases(s){
 }
 
 function analyse(original){
- if(!original.trim()||original.length>limit)throw RangeError('Use between 1 and 10,000 characters.');
+ if(typeof original!=='string'||original.length>limit||!/[\p{L}\p{N}]/u.test(original))throw RangeError('Use between 1 and 10,000 characters.');
  const confirmed=[], unclear=[], decisions=[], questions=[], work=[], types=[], features=[];
  const uncertain={}, dates=[], budgets=[], pending=[], constraints=[], flags={}, excluded=[];
  const links=[], sources={}, answers=[], conflicts=[];
  let source='';
  function trace(label,lines){
    const key=low(clean(label));
-   if(!Object.hasOwn(sources,key))Object.defineProperty(sources,key,{value:[],enumerable:true,writable:true});
+   if(!Object.hasOwn(sources,key))Object.defineProperty(sources,key,{value:[],enumerable:true,writable:true,configurable:true});
    sources[key]=unique([...sources[key],...lines.filter(Boolean)]);
  }
  const add=(arr,value)=>{const v=clean(value);if(source)trace(v,[source]);if(v&&!arr.some(a=>low(a)===low(v)))arr.push(v)};
@@ -83,7 +83,7 @@ function analyse(original){
    const s=clean(raw.replace(/^\s*(?:\d+[.)]|[-*•])\s*/,'')).replace(/\s+/g,' ');
    if(!s)continue;
    const nonGoal=/\b(?:for example|e\.g\.|inspiration only|just a reference|as a reference)\b/i.test(s);
-   const supply=supplyRx.test(s)||/^(?:already have |(?:we|i|the client) (?:already )?(?:have|own) (?!to |a budget|a deadline)|existing (?:assets?|materials?)\b|(?:our )?(?:logo|website|app|images|photos|copy|designs?) (?:already exists?|is ready|are ready))/i.test(s);
+   const supply=!/\b(?:have to|need to|want to)\b/i.test(s)&&(supplyRx.test(s)||/^(?:already have |(?:we|i|the client) (?:already )?(?:have|own) (?!to |a budget|a deadline)|existing (?:assets?|materials?)\b|(?:our )?(?:logo|website|app|images|photos|copy|designs?) (?:already exists?|is ready|are ready))/i.test(s));
    const inquiry=raw.endsWith('?')&&!/^(?:please )?(?:can|could|would|will) you (?:please )?(?:build|make|create|develop|design|redesign|write|put together|produce|prepare|deliver|help)/i.test(s);
    const words=phrases(s);
    const like=s.match(/\b(?:similar to|like|inspired by) ([A-Z][\w.-]*(?: [A-Z]\w*)?)/);
@@ -197,10 +197,14 @@ function analyse(original){
  const milestone=type==='web'?'a preview or the live site':type==='app'?'a prototype or the released app':'a first draft or final delivery';
  if(dates.length>1){
    const named=dates.every(t=>t.stage&&!t.tentative)&&unique(dates.map(t=>low(t.stage))).length===dates.length;
-   if(named)dates.forEach(t=>{
+   if(named){
+     dates.forEach(t=>{
      const label=upper(t.stage)+' — '+t.d;
-     add(confirmed,label);trace(label,[t.source]);
-   });
+       add(confirmed,label);trace(label,[t.source]);
+     });
+     const relative=dates.filter(t=>!/[0-9]/.test(t.d));
+     if(relative.length)ask('Exact milestone dates','Which calendar dates do you mean for '+relative.map(t=>t.stage+' ('+t.d+')').join(' and ')+'?');
+   }
    else {const names=dates.map(t=>t.d).join(' / ');conflicts.push('Deadline conflict — '+names);add(unclear,'“'+names+'” — Multiple dates need to be reconciled.');ask('Milestones and deadlines','Which dates apply to the preview and final delivery ('+names+')?')}
  }else if(dates.length&&!dates[0].tentative){
    const {d,stage}=dates[0];
@@ -212,6 +216,9 @@ function analyse(original){
  if(budgets.length>1)conflicts.push('Budget conflict — '+budgets.join(' / '));
  if(budgets.length===1&&!uncertain.budget&&!flags.budgetTentative)add(confirmed,'Budget mentioned — '+budgets[0]);
  if(budgets.length>1||uncertain.budget||flags.budgetTentative)ask('Budget limit',budgets.length?'What spending limit should we use given the estimate of '+budgets.join(' and ')+'?':'What budget range should we work within, and what must it cover?');
+ for(const name of excluded){
+   if(pending.some(v=>low(v)===low(name))&&!conflicts.includes('Scope conflict — '+name))conflicts.push('Scope conflict — '+name);
+ }
  excluded.forEach(w=>{if(!pending.some(p=>low(w)===low(p)))add(confirmed,'Out of scope — '+w)});
  pending.forEach(w=>{add(unclear,'“'+w+'” — Inclusion is unconfirmed.');ask('Scope of “'+w+'”','Should we include “'+w+'” in the first delivery, defer it or leave it out?')});
  if(uncertain.speed&&dates.length===1&&dates[0].stage&&!dates[0].tentative)ask('Interim milestones','Does '+quoted('speed')+' refer to an earlier preview before '+dates[0].d+'?');
@@ -264,26 +271,33 @@ function resolve(model,index,reply,action='record',items=''){
  const link=model.links[index], question=model.questions[index];
  reply=reply.trim();
  if(!question||!reply)throw Error('Enter a client answer first.');
+ if(!link||!['include','record','exclude','defer'].includes(action))throw Error('Choose a valid action.');
+ if(!/[\p{L}\p{N}]/u.test(reply)||reply.length>2000)throw Error('Enter a meaningful answer of up to 2,000 characters.');
  const {decision,feature,issues=[]}=link;
+ if(feature&&action==='record')throw Error('Choose whether to include, defer or exclude this feature.');
  const names=items.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
+ if(action==='include'&&(names.length>50||names.some(t=>t.length>250||!/[\p{L}\p{N}]/u.test(t))))throw Error('Use up to 50 deliverables with 1–250 characters each.');
  if(action==='include'&&!names.length)throw Error('Enter at least one deliverable.');
- if((action==='defer'||action==='exclude')&&feature){
-   model.deliverables=model.deliverables.filter(d=>low(d.text)!==low(feature)||d.done);
+ // A pending feature has no generated task. Preserve any manually entered tasks.
+ if(feature&&action!=='include'&&model.deliverables.some(d=>low(d.text)===low(feature))){
+   throw Error('Remove the matching manual checklist item before deferring or excluding it.');
  }
- const label=feature||decision||question;
+ const label=feature||link.editedDecision||decision||question;
  const result=action==='exclude'?'Out of scope':action==='defer'?'Deferred':action==='include'?'Included':'';
  const entry=(result?result+' · ':'')+label+' — '+reply;
  model.confirmed.push(entry);
- model.answers.push({question,reply,action,items:names});
+ model.answers.push({question,reply,action,items:action==='include'?names:[]});
  model.sources[low(clean(entry))]=['Client answer — '+reply];
  if(action==='include')for(const text of names){
    if(!model.deliverables.some(d=>low(d.text)===low(text))){
      model.deliverables.push({text,done:false});
-     model.sources[low(text)]=unique([...(Object.hasOwn(model.sources,low(text))?model.sources[low(text)]:[]),'Client answer — '+reply]);
+     const key=low(clean(text));
+     const evidence=Object.hasOwn(model.sources,key)?model.sources[key]:[];
+     Object.defineProperty(model.sources,key,{enumerable:true,writable:true,configurable:true,value:unique([...evidence,'Client answer — '+reply])});
    }
  }
  model.questions.splice(index,1); model.links.splice(index,1);
- if(!model.links.some(l=>l.decision===decision))model.decisions=model.decisions.filter(d=>d!==decision);
+ if(!model.links.some(l=>l.decision===decision))model.decisions=model.decisions.filter(d=>d!==(link.editedDecision??decision));
  model.unclear=model.unclear.filter(u=>!issues.includes(u));
  model.conflicts=model.conflicts.filter(c=>!(c==='Scope conflict — '+feature||
    (c.startsWith('Budget ')&&decision==='Budget limit')||
@@ -292,17 +306,22 @@ function resolve(model,index,reply,action='record',items=''){
 
 function compare(before,after){
  const changes=[];
+ const isDate=new RegExp(dateRx.source,'i');
  function fields(m){
    const rows={Requirement:[],Deliverable:m.deliverables.map(d=>d.text),Budget:[],Deadline:[]};
    for(const text of [...m.confirmed,...m.unclear,...m.decisions,...(m.conflicts||[])]){
      const kind=/budget|spending|[₹£€$]/i.test(text)?'Budget':
-       /deadline|milestone|timing|exact date/i.test(text)||new RegExp(dateRx.source,'i').test(text)?'Deadline':'Requirement';
+       /deadline|milestone|timing|exact date/i.test(text)||isDate.test(text)?'Deadline':'Requirement';
      rows[kind].push(text);
    }
    return rows;
  }
  const old=fields(before), next=fields(after);
- const tokens=t=>new Set(low(t).match(/\p{L}+/gu)||[]);
+ const cache=new Map();
+ const tokens=t=>{
+   if(!cache.has(t))cache.set(t,new Set(low(t).match(/\p{L}+/gu)||[]));
+   return cache.get(t);
+ };
  for(const kind of Object.keys(old)){
    const added=next[kind].slice();
    const removed=old[kind].filter(t=>{
@@ -316,7 +335,8 @@ function compare(before,after){
      added.forEach((to,i)=>{
        const b=tokens(to);
        const overlap=[...a].filter(t=>b.has(t)).length;
-       const similarity=kind==='Budget'||(kind==='Deadline'&&removed.length===1&&added.length===1)?1:
+       const sameStage=kind==='Deadline'&&from.includes(' — ')&&to.includes(' — ')&&from.split(' — ')[0]===to.split(' — ')[0];
+       const similarity=sameStage||kind==='Budget'||(kind==='Deadline'&&removed.length===1&&added.length===1)?1:
          2*overlap/(a.size+b.size||1);
        if(similarity>score){score=similarity;best=i}
      });

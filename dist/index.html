@@ -24,11 +24,11 @@
 <main class="wrap">
   <div class="intro">
     <h1>From request to <em>brief.</em></h1>
-    <p>Turn a client message into a clear, editable project brief.</p>
+    <p>Paste a request, clarify the scope and save a version to compare later.</p>
   </div>
   <div class="projectBar">
     <button class="outline" id="history"><i data-i="book"></i>Projects &amp; history</button>
-    <span id="current">Unsaved project</span>
+    <span id="current">New project</span>
     <button class="outline" id="save" disabled>Save version</button>
   </div>
   <div class="panes">
@@ -39,7 +39,7 @@
           <button class="plain" id="clear" hidden><i data-i="x"></i>Clear</button>
         </div>
         <div class="textBox">
-          <textarea placeholder="Paste a client message or project request…" id="input" aria-describedby="count" spellcheck="false" autocomplete="off"></textarea>
+          <textarea placeholder="Paste a client message or project request…" id="input" aria-describedby="count error" spellcheck="false" autocomplete="off"></textarea>
           <div class="inputFoot">
             <button class="plain" id="paste"><i data-i="paste"></i>Paste</button>
             <span id="wordCount" hidden></span>
@@ -76,16 +76,16 @@
           <img src="origami.webp" alt="">
         </div>
         <h3>Your brief will appear here</h3>
-        <p>Generate a draft to see requirements, deliverables and questions for your client.</p>
+        <p>Paste a message or choose an example, then select Generate brief.</p>
       </div>
       <div id="result" hidden>
-        <p class="old" id="stale" hidden>The request changed. Regenerate to update this draft.</p>
+        <p class="old" id="stale" hidden>The request changed. Save or copy the previous brief before regenerating.</p>
         <div id="sections" role="tabpanel"></div>
       </div>
     </section>
   </div>
   <footer>
-    <button class="privacy plain" id="privacy"><i data-i="lock"></i>Stored locally</button>
+    <button class="privacy plain" id="privacy"><i data-i="lock"></i>Privacy & storage</button>
     <div class="byline"><span>By Orbit Finch</span><span class="split"></span><a href="source/" target="_blank" rel="noopener"><i data-i="code"></i>Source code</a></div>
   </footer>
 </main>
